@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>로컬 GGUF 채팅 (wllama)</title>
+  <title>Local GGUF Chat (wllama)</title>
   <style>
     :root {
       --bg: #f5f7fb;
@@ -19,6 +19,8 @@
       --user-text: #ffffff;
       --ai-bg: #eef2f8;
       --ai-text: #141824;
+      --warn-bg: #fff6e5;
+      --warn-text: #8a4b00;
     }
 
     * {
@@ -33,7 +35,7 @@
       min-height: 100dvh;
       display: flex;
       justify-content: center;
-      padding: 12px;
+      padding: 10px;
     }
 
     .app {
@@ -45,16 +47,16 @@
       box-shadow: 0 8px 24px rgba(20, 24, 36, 0.06);
       display: flex;
       flex-direction: column;
-      height: calc(100dvh - 24px);
+      height: calc(100dvh - 20px);
       overflow: hidden;
     }
 
     header {
-      padding: 14px 16px;
+      padding: 12px 14px;
       border-bottom: 1px solid var(--line);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       background: #fafbfe;
     }
 
@@ -66,9 +68,16 @@
       gap: 8px;
     }
 
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     h1 {
       margin: 0;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 700;
     }
 
@@ -78,6 +87,10 @@
       padding: 4px 10px;
       border-radius: 999px;
       background: #edf1f8;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .controls {
@@ -87,13 +100,42 @@
       align-items: center;
     }
 
-    input[type="file"] {
+    .file-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
       font-size: 13px;
-      max-width: 100%;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .file-btn:hover {
+      background: #f3f6fb;
+    }
+
+    #fileInput {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .file-name {
+      font-size: 12.5px;
+      color: var(--muted);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     label.ctx-label {
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--muted);
       display: inline-flex;
       align-items: center;
@@ -102,7 +144,7 @@
 
     select, button {
       font-family: inherit;
-      font-size: 14px;
+      font-size: 13px;
       border-radius: 10px;
       border: 1px solid var(--line);
       padding: 8px 12px;
@@ -172,16 +214,16 @@
     .chat {
       flex: 1;
       overflow-y: auto;
-      padding: 16px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       -webkit-overflow-scrolling: touch;
     }
 
     .msg {
-      max-width: 84%;
-      padding: 11px 14px;
+      max-width: 85%;
+      padding: 10px 14px;
       border-radius: 14px;
       line-height: 1.5;
       font-size: 14px;
@@ -212,8 +254,18 @@
       text-align: center;
     }
 
+    .msg.warn {
+      align-self: center;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid #f4d08a;
+      font-size: 12.5px;
+      max-width: 100%;
+      text-align: center;
+    }
+
     footer {
-      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
       border-top: 1px solid var(--line);
       display: flex;
       gap: 8px;
@@ -223,7 +275,7 @@
     textarea {
       flex: 1;
       resize: none;
-      min-height: 44px;
+      min-height: 42px;
       max-height: 120px;
       padding: 10px 12px;
       border-radius: 12px;
@@ -240,22 +292,31 @@
   <div class="app">
     <header>
       <div class="top-row">
-        <h1>로컬 GGUF 채팅</h1>
-        <span id="statusBadge" class="status">모델 미선택</span>
+        <div class="title-group">
+          <h1 id="appTitle">로컬 GGUF 채팅</h1>
+          <button id="langBtn" type="button" class="secondary">English</button>
+        </div>
+        <span id="statusBadge" class="status">엔진 준비 중...</span>
       </div>
 
       <div class="controls">
-        <input id="fileInput" type="file" accept=".gguf" />
+        <label for="fileInput" class="file-btn">
+          <span id="pickFileLabel">.gguf 파일 선택</span>
+        </label>
+        <input id="fileInput" type="file" accept=".gguf,*/*" />
+        <span id="fileNameText" class="file-name">선택된 파일 없음</span>
+
         <label class="ctx-label">
-          문맥(n_ctx)
+          <span id="ctxLabel">문맥</span>
           <select id="ctxSelect">
-            <option value="1024" selected>1024 (권장)</option>
+            <option value="512">512</option>
+            <option value="1024" selected>1024</option>
             <option value="2048">2048</option>
-            <option value="512">512 (저메모리)</option>
           </select>
         </label>
+
         <button id="loadBtn" type="button" disabled>모델 불러오기</button>
-        <button id="clearBtn" type="button" class="secondary">대화 초기화</button>
+        <button id="clearBtn" type="button" class="secondary">초기화</button>
       </div>
 
       <div id="progressWrap" class="progress-wrap">
@@ -268,15 +329,14 @@
           id="systemPrompt"
           type="text"
           value="당신은 친절하고 핵심만 간결하게 답하는 도우미입니다."
-          placeholder="시스템 프롬프트 입력"
         />
       </div>
     </header>
 
     <main id="chatBox" class="chat">
-      <div class="msg info">
-        1. exFAT USB 또는 기기 저장소에서 <strong>.gguf</strong> 파일을 선택하세요.<br />
-        2. <strong>모델 불러오기</strong>를 누른 뒤 잠시 기다리면 오프라인 채팅을 시작할 수 있습니다.
+      <div id="guideMsg" class="msg info">
+        1. 저장소나 USB에서 <strong>.gguf</strong> 파일을 선택하세요.<br />
+        2. <strong>모델 불러오기</strong>를 누른 뒤 잠시 기다리면 대화를 시작할 수 있습니다.
       </div>
     </main>
 
@@ -284,7 +344,7 @@
       <textarea
         id="promptInput"
         rows="1"
-        placeholder="메시지를 입력하세요 (Shift+Enter 줄바꿈, Enter 전송)"
+        placeholder="메시지를 입력하세요..."
         disabled
       ></textarea>
       <button id="sendBtn" type="button" disabled>전송</button>
@@ -293,9 +353,84 @@
   </div>
 
   <script type="module">
-    import { Wllama } from 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3/+esm';
+    const I18N = {
+      ko: {
+        htmlLang: 'ko',
+        title: '로컬 GGUF 채팅',
+        switchLang: 'English',
+        engineLoading: '엔진 준비 중...',
+        engineReady: '엔진 준비됨 · 파일 대기',
+        engineFailed: '엔진 로드 실패',
+        noFile: '선택된 파일 없음',
+        pickFile: '.gguf 파일 선택',
+        ctxLabel: '문맥',
+        loadBtn: '모델 불러오기',
+        clearBtn: '초기화',
+        sendBtn: '전송',
+        stopBtn: '중단',
+        placeholder: '메시지를 입력하세요...',
+        defaultSys: '당신은 친절하고 핵심만 간결하게 답하는 도우미입니다.',
+        guideHtml: '1. 저장소나 USB에서 <strong>.gguf</strong> 파일을 선택하세요.<br />2. <strong>모델 불러오기</strong>를 누른 뒤 잠시 기다리면 대화를 시작할 수 있습니다.',
+        selectedFmt: (name, mb) => `선택됨: ${name} (${mb} MB)`,
+        notGgufWarn: (name) => `"${name}" 파일은 .gguf 확장자가 아닙니다. .gguf 파일을 선택해 주세요.`,
+        emptyFileWarn: '선택한 파일 크기가 0바이트입니다. 파일이 손상되지 않았는지 확인해 주세요.',
+        loadingProgress: '모델 불러오는 중...',
+        progressPct: (pct) => `로딩 진행률: ${pct}%`,
+        loadedDone: '모델 로드 완료!',
+        readyWithName: (name) => `준비 완료 (${name})`,
+        readyMsg: (name) => `"${name}" 모델이 준비되었습니다. 질문을 입력해 보세요.`,
+        loadErr: (msg) => `모델 로드 오류: ${msg}`,
+        clearedMsg: '대화를 초기화했습니다.',
+        generating: '답변 생성 중...',
+        emptyReply: '(응답이 비어 있습니다)',
+        stoppedReply: '(생성이 중단되었습니다)',
+        genErr: (msg) => `응답 생성 오류: ${msg}`,
+        scriptErr: (msg) => `스크립트 오류: ${msg}`,
+      },
+      en: {
+        htmlLang: 'en',
+        title: 'Local GGUF Chat',
+        switchLang: '한국어',
+        engineLoading: 'Loading engine...',
+        engineReady: 'Engine ready · Pick a file',
+        engineFailed: 'Engine failed to load',
+        noFile: 'No file selected',
+        pickFile: 'Choose .gguf',
+        ctxLabel: 'Context',
+        loadBtn: 'Load Model',
+        clearBtn: 'Clear',
+        sendBtn: 'Send',
+        stopBtn: 'Stop',
+        placeholder: 'Type a message...',
+        defaultSys: 'You are a helpful, concise assistant.',
+        guideHtml: '1. Pick a <strong>.gguf</strong> file from local storage or USB.<br />2. Tap <strong>Load Model</strong> and wait for it to finish before chatting.',
+        selectedFmt: (name, mb) => `Selected: ${name} (${mb} MB)`,
+        notGgufWarn: (name) => `"${name}" does not end with .gguf. Please pick a valid .gguf file.`,
+        emptyFileWarn: 'The selected file is 0 bytes. Check that the copy completed cleanly.',
+        loadingProgress: 'Loading model into memory...',
+        progressPct: (pct) => `Loading progress: ${pct}%`,
+        loadedDone: 'Model loaded!',
+        readyWithName: (name) => `Ready (${name})`,
+        readyMsg: (name) => `"${name}" is ready. Ask a question to begin.`,
+        loadErr: (msg) => `Model load error: ${msg}`,
+        clearedMsg: 'Chat cleared.',
+        generating: 'Generating...',
+        emptyReply: '(Empty response)',
+        stoppedReply: '(Generation stopped)',
+        genErr: (msg) => `Generation error: ${msg}`,
+        scriptErr: (msg) => `Script error: ${msg}`,
+      }
+    };
 
+    let lang = 'ko';
+    const t = () => I18N[lang];
+
+    const appTitle = document.getElementById('appTitle');
+    const langBtn = document.getElementById('langBtn');
+    const pickFileLabel = document.getElementById('pickFileLabel');
     const fileInput = document.getElementById('fileInput');
+    const fileNameText = document.getElementById('fileNameText');
+    const ctxLabel = document.getElementById('ctxLabel');
     const ctxSelect = document.getElementById('ctxSelect');
     const loadBtn = document.getElementById('loadBtn');
     const clearBtn = document.getElementById('clearBtn');
@@ -309,57 +444,175 @@
     const sendBtn = document.getElementById('sendBtn');
     const stopBtn = document.getElementById('stopBtn');
 
-    const wllama = new Wllama();
-
+    let WllamaClass = null;
+    let wllama = null;
+    let engineReady = false;
     let modelLoaded = false;
     let isGenerating = false;
     let abortController = null;
-    let history = []; // { role: 'user' | 'assistant', content: string }
+    let history = [];
 
     function setStatus(text) {
       statusBadge.textContent = text;
     }
 
-    function appendMessage(role, text = '') {
+    function appendMessage(role, text = '', isHtml = false) {
       const div = document.createElement('div');
       div.className = `msg ${role}`;
-      div.textContent = text;
+      if (isHtml) {
+        div.innerHTML = text;
+      } else {
+        div.textContent = text;
+      }
       chatBox.appendChild(div);
       chatBox.scrollTop = chatBox.scrollHeight;
       return div;
     }
 
+    function getSelectedFile() {
+      return fileInput.files && fileInput.files.length > 0 ? fileInput.files[0] : null;
+    }
+
+    function isValidGgufFile(file) {
+      if (!file || file.size <= 0) return false;
+      return file.name.toLowerCase().endsWith('.gguf');
+    }
+
     function updateUiState() {
-      const hasFile = fileInput.files && fileInput.files.length > 0;
-      loadBtn.disabled = !hasFile || isGenerating;
+      const file = getSelectedFile();
+      const validFile = isValidGgufFile(file);
+      loadBtn.disabled = !engineReady || !validFile || isGenerating;
       promptInput.disabled = !modelLoaded || isGenerating;
       sendBtn.disabled = !modelLoaded || isGenerating;
       stopBtn.disabled = !isGenerating;
       clearBtn.disabled = isGenerating;
     }
 
-    fileInput.addEventListener('change', () => {
-      updateUiState();
-      if (fileInput.files.length > 0) {
-        const f = fileInput.files[0];
-        const sizeMb = (f.size / (1024 * 1024)).toFixed(0);
-        setStatus(`선택됨: ${f.name} (${sizeMb} MB)`);
-      } else {
-        setStatus('모델 미선택');
+    function refreshFileLabel() {
+      const file = getSelectedFile();
+      if (!file) {
+        fileNameText.textContent = t().noFile;
+        return;
       }
+      const mb = (file.size / (1024 * 1024)).toFixed(0);
+      fileNameText.textContent = `${file.name} (${mb} MB)`;
+      if (file.size <= 0) {
+        appendMessage('warn', t().emptyFileWarn);
+      } else if (!file.name.toLowerCase().endsWith('.gguf')) {
+        appendMessage('warn', t().notGgufWarn(file.name));
+      } else if (engineReady && !modelLoaded) {
+        setStatus(t().selectedFmt(file.name, mb));
+      }
+    }
+
+    function applyLanguage(nextLang) {
+      const prevDefaultKo = I18N.ko.defaultSys;
+      const prevDefaultEn = I18N.en.defaultSys;
+      const currentSys = systemPromptInput.value.trim();
+
+      lang = nextLang;
+      document.documentElement.lang = t().htmlLang;
+      document.title = t().title;
+      appTitle.textContent = t().title;
+      langBtn.textContent = t().switchLang;
+      pickFileLabel.textContent = t().pickFile;
+      ctxLabel.textContent = t().ctxLabel;
+      loadBtn.textContent = t().loadBtn;
+      clearBtn.textContent = t().clearBtn;
+      sendBtn.textContent = t().sendBtn;
+      stopBtn.textContent = t().stopBtn;
+      promptInput.placeholder = t().placeholder;
+
+      if (!currentSys || currentSys === prevDefaultKo || currentSys === prevDefaultEn) {
+        systemPromptInput.value = t().defaultSys;
+      }
+
+      const guideEl = document.getElementById('guideMsg');
+      if (guideEl) {
+        guideEl.innerHTML = t().guideHtml;
+      }
+
+      refreshFileLabel();
+      if (!engineReady) {
+        setStatus(t().engineLoading);
+      } else if (modelLoaded && getSelectedFile()) {
+        setStatus(t().readyWithName(getSelectedFile().name));
+      } else if (getSelectedFile() && isValidGgufFile(getSelectedFile())) {
+        const mb = (getSelectedFile().size / (1024 * 1024)).toFixed(0);
+        setStatus(t().selectedFmt(getSelectedFile().name, mb));
+      } else {
+        setStatus(t().engineReady);
+      }
+    }
+
+    langBtn.addEventListener('click', () => {
+      applyLanguage(lang === 'ko' ? 'en' : 'ko');
     });
 
+    window.addEventListener('error', (event) => {
+      const msg = event?.message || 'Unknown error';
+      appendMessage('warn', t().scriptErr(msg));
+    });
+
+    window.addEventListener('unhandledrejection', (event) => {
+      const msg = event?.reason?.message || String(event?.reason || 'Promise rejection');
+      appendMessage('warn', t().scriptErr(msg));
+    });
+
+    ['change', 'input'].forEach((evtName) => {
+      fileInput.addEventListener(evtName, () => {
+        modelLoaded = false;
+        refreshFileLabel();
+        updateUiState();
+      });
+    });
+
+    async function loadWllamaEngine() {
+      const urls = [
+        'https://esm.sh/@wllama/wllama@3',
+        'https://cdn.jsdelivr.net/npm/@wllama/wllama@3/+esm'
+      ];
+      let lastErr = null;
+      for (const url of urls) {
+        try {
+          const mod = await import(url);
+          if (mod && mod.Wllama) {
+            return mod.Wllama;
+          }
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('Failed to import wllama');
+    }
+
+    (async () => {
+      try {
+        WllamaClass = await loadWllamaEngine();
+        wllama = new WllamaClass();
+        engineReady = true;
+        setStatus(t().engineReady);
+        refreshFileLabel();
+      } catch (err) {
+        engineReady = false;
+        setStatus(t().engineFailed);
+        appendMessage('warn', t().loadErr(err?.message || String(err)));
+      } finally {
+        updateUiState();
+      }
+    })();
+
     loadBtn.addEventListener('click', async () => {
-      const file = fileInput.files?.[0];
-      if (!file) return;
+      const file = getSelectedFile();
+      if (!engineReady || !wllama || !isValidGgufFile(file)) return;
 
       modelLoaded = false;
       history = [];
       updateUiState();
       progressWrap.classList.add('active');
       loadProgress.value = 0;
-      progressText.textContent = '모델 파일을 불러오는 중입니다...';
-      setStatus('모델 로딩 중...');
+      progressText.textContent = t().loadingProgress;
+      setStatus(t().loadingProgress);
 
       try {
         const nCtx = Number(ctxSelect.value) || 1024;
@@ -369,20 +622,20 @@
             if (total > 0) {
               const pct = Math.min(100, Math.round((loaded / total) * 100));
               loadProgress.value = pct;
-              progressText.textContent = `로딩 진행률: ${pct}%`;
+              progressText.textContent = t().progressPct(pct);
             }
           },
         });
 
         modelLoaded = true;
-        setStatus(`준비 완료 (${file.name})`);
-        progressText.textContent = '모델 로드 완료!';
-        appendMessage('info', `"${file.name}" 모델이 준비되었습니다. 질문을 입력해 보세요.`);
+        progressText.textContent = t().loadedDone;
+        setStatus(t().readyWithName(file.name));
+        appendMessage('info', t().readyMsg(file.name));
       } catch (err) {
         console.error(err);
-        setStatus('로드 실패');
-        progressText.textContent = `오류: ${err?.message || err}`;
-        appendMessage('info', `모델을 불러오는 중 오류가 발생했습니다: ${err?.message || err}`);
+        setStatus(t().loadErr(err?.message || String(err)));
+        progressText.textContent = t().loadErr(err?.message || String(err));
+        appendMessage('warn', t().loadErr(err?.message || String(err)));
       } finally {
         setTimeout(() => {
           progressWrap.classList.remove('active');
@@ -394,7 +647,7 @@
     clearBtn.addEventListener('click', () => {
       history = [];
       chatBox.innerHTML = '';
-      appendMessage('info', '대화 기록을 초기화했습니다.');
+      appendMessage('info', t().clearedMsg);
     });
 
     stopBtn.addEventListener('click', () => {
@@ -404,7 +657,7 @@
     });
 
     async function sendMessage() {
-      if (!modelLoaded || isGenerating) return;
+      if (!modelLoaded || isGenerating || !wllama) return;
       const content = promptInput.value.trim();
       if (!content) return;
 
@@ -418,7 +671,7 @@
       isGenerating = true;
       abortController = new AbortController();
       updateUiState();
-      setStatus('답변 생성 중...');
+      setStatus(t().generating);
 
       const sysText = systemPromptInput.value.trim();
       const messages = [];
@@ -454,7 +707,7 @@
         }
 
         if (!fullReply) {
-          fullReply = '(응답이 비어 있습니다)';
+          fullReply = t().emptyReply;
           aiBubble.textContent = fullReply;
         }
         history.push({ role: 'assistant', content: fullReply });
@@ -463,19 +716,18 @@
           if (fullReply) {
             history.push({ role: 'assistant', content: fullReply });
           } else {
-            aiBubble.textContent = '(생성이 중단되었습니다)';
+            aiBubble.textContent = t().stoppedReply;
           }
         } else {
           console.error(err);
-          aiBubble.textContent = `오류가 발생했습니다: ${err?.message || err}`;
+          aiBubble.textContent = t().genErr(err?.message || String(err));
         }
       } finally {
         isGenerating = false;
         abortController = null;
         updateUiState();
-        if (modelLoaded) {
-          const f = fileInput.files?.[0];
-          setStatus(f ? `준비 완료 (${f.name})` : '준비 완료');
+        if (modelLoaded && getSelectedFile()) {
+          setStatus(t().readyWithName(getSelectedFile().name));
         }
       }
     }
@@ -494,6 +746,7 @@
       promptInput.style.height = `${Math.min(promptInput.scrollHeight, 120)}px`;
     });
 
+    applyLanguage('ko');
     updateUiState();
   </script>
 </body>
